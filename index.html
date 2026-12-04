@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>ForgePad</title>
+<style>
+:root{--bg:#000;--card:#0a0a0c;--line:#1e1e24;--ice:#fff;--silver:#a1a1aa;--on:#17171b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none}
+html,body{margin:0;height:100%;background:#000;color:var(--ice);font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow:hidden;touch-action:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;padding:0;margin:0;cursor:pointer}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#app{position:fixed;inset:0;background:#000}
+
+/* EKG */
+#top{position:absolute;left:50%;top:1.6vh;transform:translateX(-50%);width:min(36vw,260px);height:clamp(28px,9vh,46px);pointer-events:none}
+#ekg{width:100%;height:100%;display:block;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 30%,#000 100%);mask-image:linear-gradient(90deg,transparent 0,#000 30%,#000 100%)}
+
+/* Sahne */
+#stage{position:absolute;top:0;bottom:0;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px)}
+.grp{position:absolute;left:calc(var(--x)*1%);top:calc(var(--y)*1%);transform:translate(-50%,-50%) scale(var(--s,1));touch-action:none}
+.gone{display:none!important}
+body.edit .grp{outline:1px dashed var(--silver);outline-offset:6px}
+body.edit .grp.sel{outline:1px solid #fff}
+body.edit .grp *{pointer-events:none}
+
+.key{background:var(--card);border:1px solid var(--line);color:var(--silver);display:flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:.06em;touch-action:none;transition:background .05s,border-color .05s,box-shadow .05s,color .05s}
+.key.on{background:var(--on);border-color:var(--ice);color:var(--ice);box-shadow:0 0 14px rgba(255,255,255,.45),inset 0 0 10px rgba(255,255,255,.12)}
+.row2{display:flex;gap:1.4vh}
+.tbtn{width:17vh;height:10vh;border-radius:1.4vh;font-size:max(10px,3.4vh)}
+
+.stick{width:38vh;height:38vh;border-radius:50%;background:var(--card);border:1px solid var(--line);position:relative;touch-action:none}
+.stick::before{content:"";position:absolute;inset:18%;border-radius:50%;border:1px solid var(--line)}
+.thumb{position:absolute;left:50%;top:50%;width:16vh;height:16vh;margin:-8vh 0 0 -8vh;border-radius:50%;background:#101014;border:1px solid var(--silver)}
+.stick.on .thumb{border-color:var(--ice);box-shadow:0 0 16px rgba(255,255,255,.5)}
+
+.dpad{width:36vh;height:36vh;touch-action:none}
+.arm,.ctr{fill:var(--card);stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.arm.on{fill:var(--on);stroke:#fff}
+.gl{stroke:var(--silver);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.gl.on{stroke:#fff}
+
+.face{position:relative;width:40vh;height:40vh}
+.fb{position:absolute;width:15vh;height:15vh;border-radius:50%;font-size:max(12px,5.2vh);transform:translate(-50%,-50%)}
+.fb svg{width:6.4vh;height:6.4vh}
+
+.pedal{width:26vh;height:62vh;border-radius:2vh;position:relative;overflow:hidden;flex-direction:column;gap:2vh;font-size:max(10px,3vh)}
+.pedal .fill{position:absolute;left:0;right:0;bottom:0;height:calc(var(--f,0)*100%);background:linear-gradient(0deg,rgba(255,255,255,.28),rgba(255,255,255,.04));pointer-events:none}
+.pedal>*{position:relative}
+.pedal svg{width:7vh;height:7vh}
+
+/* Orta panel */
+#center{position:absolute;left:50%;top:14vh;transform:translateX(-50%);width:min(34vw,300px);display:flex;flex-direction:column;align-items:center;gap:1.8vh}
+#status{display:flex;align-items:center;gap:1vh;font-size:max(9px,2.2vh);letter-spacing:.14em;color:var(--silver);text-align:center;min-height:2.6vh}
+#dot{width:.9vh;height:.9vh;min-width:5px;min-height:5px;border-radius:50%;background:#3a3a42;flex:none}
+body[data-bt=connected] #dot{background:#fff;box-shadow:0 0 8px #fff}
+body[data-bt=connected] #status{color:#fff}
+#sim{font-size:max(8px,1.7vh);letter-spacing:.2em;color:#5a5a62}
+.row{display:flex;gap:1.4vh;width:100%;justify-content:center;align-items:center}
+.pill{height:8.5vh;min-height:30px;padding:0 1.8vh;border-radius:999px;font-size:max(8px,1.9vh);gap:.8vh}
+.home{width:10vh;height:10vh;min-width:36px;min-height:36px;border-radius:50%}
+.ic{display:inline-flex}
+.ic svg{width:3vh;height:3vh;min-width:14px;min-height:14px}
+.wide{width:100%;height:9.5vh;min-height:34px;border-radius:1.4vh;gap:1vh;font-size:max(9px,2.1vh);letter-spacing:.04em}
+.wide.act{border-color:var(--ice);color:var(--ice)}
+.swb{flex:1;height:8.5vh;min-height:30px;border-radius:1.4vh;gap:1vh;font-size:max(8px,1.8vh);justify-content:space-between;padding:0 1.2vh;letter-spacing:.04em}
+.swb.act{color:#fff;border-color:#3a3a42}
+.sw{width:6.4vh;height:3.4vh;min-width:26px;min-height:14px;border-radius:99px;border:1px solid var(--line);background:#000;position:relative;flex:none}
+.sw i{position:absolute;top:50%;left:.4vh;width:2.4vh;height:2.4vh;min-width:10px;min-height:10px;margin-top:max(-5px,-1.2vh);border-radius:50%;background:var(--silver);transition:transform .12s}
+.swb.act .sw i{transform:translateX(3vh);background:#fff;box-shadow:0 0 6px #fff}
+.ibtn{width:8.5vh;height:8.5vh;min-width:30px;min-height:30px;border-radius:1.4vh;flex:none}
+#steer{width:100%;height:1.2vh;min-height:5px;border:1px solid var(--line);background:var(--card);border-radius:99px;position:relative;cursor:pointer}
+#steer::before{content:"";position:absolute;inset:-12px 0}
+#steer i{position:absolute;top:-1px;bottom:-1px;width:3px;left:50%;margin-left:-1.5px;background:#fff;border-radius:2px;box-shadow:0 0 8px #fff;pointer-events:none}
+#hex{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:max(8px,1.6vh);color:#6b6b73;letter-spacing:.02em;text-align:center}
+
+/* Düzenleme paneli */
+#edit{position:absolute;left:50%;top:13vh;transform:translateX(-50%);width:min(40vw,330px);max-height:80vh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:1.6vh;padding:1.6vh;display:none;flex-direction:column;gap:1.3vh;touch-action:pan-y;z-index:5;scrollbar-width:none}
+#edit::-webkit-scrollbar{display:none}
+body.edit #edit{display:flex}
+body.edit #center{display:none}
+.lbl{font-size:max(8px,1.7vh);letter-spacing:.14em;color:var(--silver);display:flex;justify-content:space-between}
+.seg{display:flex;border:1px solid var(--line);border-radius:1vh;overflow:hidden;margin-top:.6vh}
+.seg button{flex:1;background:#000;border:0;border-right:1px solid var(--line);color:var(--silver);height:6.4vh;min-height:26px;font-size:max(8px,1.8vh);letter-spacing:.05em}
+.seg button:last-child{border-right:0}
+.seg button.act{background:#17171b;color:#fff}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:.4vh 0 0;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;margin-top:-7px;box-shadow:0 0 8px rgba(255,255,255,.5)}
+.btns{display:flex;gap:1.2vh}
+.btns button{flex:1;height:7vh;min-height:28px;border-radius:1vh;background:#000;border:1px solid var(--line);color:var(--silver);font-size:max(8px,1.8vh);letter-spacing:.1em;font-weight:700}
+.btns button.pri{color:#000;background:#fff;border-color:#fff}
+
+/* Modal, toast, rotate */
+#modal{position:absolute;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:10}
+#modal.show{display:flex}
+.sheet{width:min(60vw,420px);max-height:84vh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:1.6vh;padding:1.6vh;display:flex;flex-direction:column;gap:1.2vh;touch-action:pan-y;scrollbar-width:none}
+.sheet button{height:8vh;min-height:32px;border-radius:1vh;background:#000;border:1px solid var(--line);color:var(--silver);font-size:max(9px,2vh);letter-spacing:.06em;text-align:left;padding:0 1.6vh}
+.sheet button small{color:#5a5a62;margin-left:1vh;letter-spacing:.02em}
+.sheet button:active{border-color:#fff;color:#fff}
+.sheet .note{font-size:max(8px,1.8vh);color:var(--silver);letter-spacing:.08em;line-height:1.5}
+#toast{position:absolute;left:50%;bottom:5vh;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);color:#fff;font-size:max(9px,2vh);letter-spacing:.1em;padding:1.2vh 2vh;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;white-space:nowrap}
+#toast.show{opacity:1}
+#sig{position:absolute;left:0;right:0;bottom:1.2vh;text-align:center;font-size:max(8px,1.7vh);letter-spacing:.2em;color:#4a4a52;pointer-events:none}
+#rotate{position:fixed;inset:0;background:#000;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:var(--silver);letter-spacing:.22em;font-size:13px;font-weight:600;text-align:center}
+#rotate svg{width:56px;height:56px;animation:rot 2.4s ease-in-out infinite}
+@keyframes rot{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait){#rotate{display:flex}}
+</style>
+</head>
+<body data-bt="idle">
+<div id="app">
+  <div id="top"><canvas id="ekg"></canvas></div>
+
+  <div id="stage">
+    <div class="grp" data-id="lsh"><div class="row2">
+      <button class="key tbtn" id="bL2">L2</button><button class="key tbtn" id="bL1">L1</button>
+    </div></div>
+
+    <div class="grp" data-id="rsh"><div class="row2">
+      <button class="key tbtn" id="bR1">R1</button><button class="key tbtn" id="bR2">R2</button>
+    </div></div>
+
+    <div class="grp" data-id="stick"><div class="stick" id="stick"><div class="thumb"></div></div></div>
+
+    <div class="grp" data-id="dpad"><div class="dpad" id="dpad">
+      <svg viewBox="0 0 100 100" style="width:100%;height:100%">
+        <path class="arm" data-d="u" d="M35 4h30v31H35z"/>
+        <path class="arm" data-d="d" d="M35 65h30v31H35z"/>
+        <path class="arm" data-d="l" d="M4 35h31v30H4z"/>
+        <path class="arm" data-d="r" d="M65 35h31v30H65z"/>
+        <rect class="ctr" x="35" y="35" width="30" height="30"/>
+        <path class="gl" data-g="u" d="M42 24l8-8 8 8"/>
+        <path class="gl" data-g="d" d="M42 76l8 8 8-8"/>
+        <path class="gl" data-g="l" d="M24 42l-8 8 8 8"/>
+        <path class="gl" data-g="r" d="M76 42l8 8-8 8"/>
+      </svg>
+    </div></div>
+
+    <div class="grp" data-id="face"><div class="face">
+      <button class="key fb" id="bY" style="left:50%;top:18.75%"></button>
+      <button class="key fb" id="bA" style="left:50%;top:81.25%"></button>
+      <button class="key fb" id="bX" style="left:18.75%;top:50%"></button>
+      <button class="key fb" id="bB" style="left:81.25%;top:50%"></button>
+    </div></div>
+
+    <div class="grp" data-id="pedL"><button class="key pedal" id="pL"><div class="fill"></div><span class="ic" data-i="brake"></span><span>FREN</span></button></div>
+    <div class="grp" data-id="pedR"><button class="key pedal" id="pR"><div class="fill"></div><span class="ic" data-i="gas"></span><span>GAZ</span></button></div>
+  </div>
+
+  <section id="center">
+    <div id="status"><span id="dot"></span><span id="stTxt">GÖRÜNÜR DEĞİL</span></div>
+    <div id="sim">SİMÜLASYON MODU</div>
+    <div id="steer" hidden title="Merkezle"><i></i></div>
+    <div class="row">
+      <button class="key pill" id="bSEL"><span class="ic" data-i="select"></span>SELECT</button>
+      <button class="key home" id="bHOME"><span class="ic" data-i="home"></span></button>
+      <button class="key pill" id="bSTA"><span class="ic" data-i="start"></span>START</button>
+    </div>
+    <button class="key wide" id="btBtn"><span class="ic" data-i="bt"></span><span id="btLbl">GAMEPAD OLARAK GÖRÜNÜR YAP</span></button>
+    <div class="row">
+      <button class="key swb" id="gyroBtn"><span class="ic" data-i="gyro"></span><span>JİROSKOP DİREKSİYON</span><span class="sw"><i></i></span></button>
+      <button class="key ibtn" id="editBtn" title="Özelleştir"><span class="ic" data-i="edit"></span></button>
+    </div>
+    <div id="hex"></div>
+  </section>
+
+  <section id="edit">
+    <div class="lbl" style="color:#fff"><span>ÖZELLEŞTİR</span></div>
+    <div><div class="lbl">KONTROL DÜZENİ</div>
+      <div class="seg" id="sgLayout"><button data-v="classic">KLASİK KONSOL</button><button data-v="race">YARIŞ MODU</button></div></div>
+    <div><div class="lbl">TUŞ ETİKETLERİ</div>
+      <div class="seg" id="sgLabels"><button data-v="xbox">A B X Y</button><button data-v="ps">PS SİMGELERİ</button></div></div>
+    <div><div class="lbl">SOL KONTROL</div>
+      <div class="seg" id="sgLeft"><button data-v="stick">ANALOG</button><button data-v="dpad">D-PAD</button></div></div>
+    <div><div class="lbl">TİTREŞİM</div>
+      <div class="seg" id="sgVib"><button data-v="off">KAPALI</button><button data-v="light">HAFİF</button><button data-v="hard">SERT</button></div></div>
+    <div><div class="lbl"><span>ÖLÜ BÖLGE</span><span id="dzv">12%</span></div>
+      <input type="range" id="rgDz" min="0" max="40" step="1" value="12"></div>
+    <div><div class="lbl"><span>BOYUT · <span id="selName">-</span></span><span id="szv">100%</span></div>
+      <input type="range" id="rgSz" min="80" max="130" step="1" value="100"></div>
+    <div class="lbl" style="letter-spacing:.08em">TUŞU SÜRÜKLEYEREK TAŞI · SEÇİLİ TUŞU BOYUTLANDIR</div>
+    <div class="btns"><button id="bReset">SIFIRLA</button><button id="bDone" class="pri">BİTTİ</button></div>
+  </section>
+
+  <div id="modal"><div class="sheet" id="sheet"></div></div>
+  <div id="toast"></div>
+  <div id="sig">v1.0 • Powered by AetherCore</div>
+  <div id="rotate"><span class="ic" data-i="rotate"></span><span>CİHAZI YATAY ÇEVİRİN</span></div>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const BR=window.AndroidBridge||null;
+const SIM=!BR;
+const KEY='forgepad.cfg.v1';
+const BIT={A:0,B:1,X:3,Y:4,L1:6,R1:7,L2:8,R2:9,SELECT:10,START:11,HOME:12};
+
+/* ---------- İkonlar (1.5px vektörel) ---------- */
+const IC={
+ bt:'<path d="M7 7l10 10-5 5V2l5 5L7 17"/>',
+ home:'<path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 10v9.5h11V10"/><path d="M10 19.5v-5h4v5"/>',
+ select:'<rect x="3" y="9" width="11" height="9" rx="1.5"/><path d="M8 9V6.5A1.5 1.5 0 0 1 9.5 5h9A1.5 1.5 0 0 1 20 6.5v7a1.5 1.5 0 0 1-1.5 1.5H14"/>',
+ start:'<path d="M5 7h14M5 12h14M5 17h14"/>',
+ gyro:'<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v4.5h-4.5"/><circle cx="12" cy="12" r="1.6"/>',
+ edit:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+ cross:'<path d="M7 7l10 10M17 7L7 17"/>',
+ circle:'<circle cx="12" cy="12" r="6.5"/>',
+ square:'<rect x="6" y="6" width="12" height="12" rx="1"/>',
+ tri:'<path d="M12 5.5l7 12H5z"/>',
+ gas:'<path d="M6 14l6-6 6 6"/><path d="M6 19l6-6 6 6"/>',
+ brake:'<rect x="7" y="7" width="10" height="10" rx="1.5"/>',
+ rotate:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M12 18h.01"/>'
+};
+const svg=n=>'<svg viewBox="0 0 24 24">'+IC[n]+'</svg>';
+document.querySelectorAll('[data-i]').forEach(e=>{e.innerHTML=svg(e.dataset.i)});
+
+/* ---------- Ayarlar ---------- */
+const DEF={layout:'classic',labels:'xbox',left:'stick',dead:12,vib:'light',gyro:false,pos:{classic:{},race:{}}};
+const DPOS={
+ classic:{lsh:[15,15,1],stick:[19,66,1],dpad:[19,66,1],rsh:[85,15,1],face:[81,64,1]},
+ race:{pedL:[17,60,1],pedR:[83,60,1]}
+};
+const NAMES={lsh:'L1 / L2',rsh:'R1 / R2',stick:'ANALOG',dpad:'D-PAD',face:'AKSİYON',pedL:'FREN',pedR:'GAZ'};
+
+function loadCfg(){
+  let raw=null;
+  try{ if(BR&&BR.loadConfig) raw=BR.loadConfig(); }catch(e){}
+  if(!raw){ try{ raw=localStorage.getItem(KEY); }catch(e){} }
+  let o={}; try{ o=JSON.parse(raw||'{}')||{}; }catch(e){ o={}; }
+  const c=Object.assign({},DEF,o);
+  c.pos={classic:Object.assign({},(o.pos&&o.pos.classic)||{}),race:Object.assign({},(o.pos&&o.pos.race)||{})};
+  if(!['classic','race'].includes(c.layout)) c.layout='classic';
+  if(!['xbox','ps'].includes(c.labels)) c.labels='xbox';
+  if(!['stick','dpad'].includes(c.left)) c.left='stick';
+  if(!['off','light','hard'].includes(c.vib)) c.vib='light';
+  c.dead=clamp(+c.dead||0,0,40); c.gyro=!!c.gyro;
+  return c;
+}
+let cfg=loadCfg();
+let saveT=null;
+function save(now){
+  const run=()=>{ const s=JSON.stringify(cfg); try{localStorage.setItem(KEY,s)}catch(e){} try{ if(BR&&BR.saveConfig) BR.saveConfig(s) }catch(e){} };
+  clearTimeout(saveT); if(now) run(); else saveT=setTimeout(run,250);
+}
+
+/* ---------- Durum ---------- */
+let edit=false, sel=null;
+const S={btn:0,hat:0,sx:0,sy:0,tilt:0,tiltRaw:0};
+const T={l2:{t:0,v:0,rate:1},r2:{t:0,v:0,rate:1}};
+let tiltOff=0, needCal=true, gyroRunning=false;
+let resetters=[];
+
+/* ---------- EKG ---------- */
+const ek=$('ekg'), ec=ek.getContext('2d');
+const beats=[], spikes=[];
+let nextBeat=performance.now()/1000;
+const PX=70;
+let bt='idle', btName='';
+function sizeEkg(){ const r=ek.getBoundingClientRect(),d=window.devicePixelRatio||1; ek.width=Math.max(1,Math.round(r.width*d)); ek.height=Math.max(1,Math.round(r.height*d)); ec.setTransform(d,0,0,d,0,0); }
+function spike(){ spikes.push(performance.now()/1000); if(spikes.length>24) spikes.shift(); }
+function bpm(){ return ({idle:30,registering:44,waiting:32,connecting:62,connected:84})[bt]||30; }
+const gs=(dt,c,a,s)=>a*Math.exp(-(((dt-c)/s)**2));
+function beatShape(dt){ if(dt<0||dt>0.6) return 0; return gs(dt,.05,.1,.022)+gs(dt,.125,-.14,.007)+gs(dt,.15,1,.008)+gs(dt,.18,-.28,.009)+gs(dt,.31,.2,.04); }
+function spikeShape(dt){ if(dt<0||dt>0.3) return 0; return gs(dt,.02,1.5,.012)+gs(dt,.05,-.55,.014)+gs(dt,.09,.15,.02); }
+function ekgFrame(now){
+  const t=now/1000, w=ek.clientWidth, h=ek.clientHeight;
+  if(w&&h&&(ek.width<2)) sizeEkg();
+  if(nextBeat<t-5) nextBeat=t;
+  while(nextBeat<=t){ beats.push(nextBeat); nextBeat+=60/bpm(); }
+  const old=t-w/PX-0.8;
+  while(beats.length&&beats[0]<old) beats.shift();
+  while(spikes.length&&spikes[0]<old) spikes.shift();
+  ec.clearRect(0,0,w,h);
+  const mid=h*0.64, amp=h*0.52;
+  ec.beginPath();
+  for(let x=0;x<=w;x++){
+    const tt=t-(w-x)/PX; let v=0;
+    for(let i=0;i<beats.length;i++) v+=beatShape(tt-beats[i]);
+    for(let i=0;i<spikes.length;i++) v+=spikeShape(tt-spikes[i]);
+    const y=clamp(mid-v*amp,1,h-1);
+    if(x===0) ec.moveTo(x,y); else ec.lineTo(x,y);
+  }
+  ec.lineWidth=1.2; ec.lineJoin='round'; ec.strokeStyle='#e9e9ee';
+  ec.shadowColor='rgba(255,255,255,.55)'; ec.shadowBlur=3; ec.stroke();
+  ec.shadowBlur=0;
+  requestAnimationFrame(ekgFrame);
+}
+
+/* ---------- Titreşim ---------- */
+function haptic(){
+  const v=cfg.vib; if(v==='off') return;
+  const ms=v==='hard'?35:15, amp=v==='hard'?255:140;
+  try{ if(BR&&BR.vibrate) BR.vibrate(ms,amp); else if(navigator.vibrate) navigator.vibrate(ms); }catch(e){}
+}
+
+/* ---------- Toast ---------- */
+let toastT=null;
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2600); }
+
+/* ---------- Tuş bağlama ---------- */
+function bindKey(el,bit,trig,rate){
+  const ids=new Set();
+  el.addEventListener('pointerdown',e=>{
+    if(edit) return; e.preventDefault();
+    try{el.setPointerCapture(e.pointerId)}catch(_){}
+    ids.add(e.pointerId);
+    if(ids.size===1){
+      S.btn|=(1<<bit); el.classList.add('on');
+      if(trig){T[trig].t=1;T[trig].rate=rate||1;}
+      haptic(); spike();
+    }
+  });
+  const up=e=>{
+    if(!ids.has(e.pointerId)) return; ids.delete(e.pointerId);
+    if(ids.size===0){ S.btn&=~(1<<bit); el.classList.remove('on'); if(trig) T[trig].t=0; }
+  };
+  el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up);
+  resetters.push(()=>{ ids.clear(); el.classList.remove('on'); });
+}
+bindKey($('bL1'),BIT.L1); bindKey($('bR1'),BIT.R1);
+bindKey($('bL2'),BIT.L2,'l2',1); bindKey($('bR2'),BIT.R2,'r2',1);
+bindKey($('bA'),BIT.A); bindKey($('bB'),BIT.B); bindKey($('bX'),BIT.X); bindKey($('bY'),BIT.Y);
+bindKey($('bSEL'),BIT.SELECT); bindKey($('bSTA'),BIT.START); bindKey($('bHOME'),BIT.HOME);
+bindKey($('pL'),BIT.L2,'l2',0.12); bindKey($('pR'),BIT.R2,'r2',0.12);
+
+/* ---------- Analog stick ---------- */
+(function(){
+  const base=$('stick'), th=base.firstElementChild; let pid=null;
+  const move=e=>{
+    const r=base.getBoundingClientRect(), R=r.width*0.29;
+    let dx=(e.clientX-(r.left+r.width/2))/R, dy=(e.clientY-(r.top+r.height/2))/R;
+    const m=Math.hypot(dx,dy); if(m>1){dx/=m;dy/=m;}
+    S.sx=dx; S.sy=dy;
+    const L=base.offsetWidth*0.29; th.style.transform='translate('+(dx*L)+'px,'+(dy*L)+'px)';
+  };
+  const reset=()=>{ pid=null; base.classList.remove('on'); S.sx=0; S.sy=0; th.style.transform=''; };
+  base.addEventListener('pointerdown',e=>{ if(edit||pid!==null) return; e.preventDefault(); pid=e.pointerId; try{base.setPointerCapture(pid)}catch(_){} base.classList.add('on'); move(e); haptic(); spike(); });
+  base.addEventListener('pointermove',e=>{ if(e.pointerId===pid) move(e); });
+  const end=e=>{ if(e.pointerId===pid) reset(); };
+  base.addEventListener('pointerup',end); base.addEventListener('pointercancel',end);
+  resetters.push(reset);
+})();
+
+/* ---------- D-Pad (hat switch) ---------- */
+(function(){
+  const el=$('dpad'); let pid=null;
+  const HD={1:'u',2:'ur',3:'r',4:'dr',5:'d',6:'dl',7:'l',8:'ul'};
+  function paint(){
+    const s=HD[S.hat]||'';
+    el.querySelectorAll('[data-d]').forEach(a=>a.classList.toggle('on',s.includes(a.dataset.d)));
+    el.querySelectorAll('[data-g]').forEach(a=>a.classList.toggle('on',s.includes(a.dataset.g)));
+  }
+  function setHat(h){
+    if(h===S.hat) return;
+    const was=S.hat; S.hat=h;
+    if(h){ haptic(); if(!was) spike(); }
+    paint();
+  }
+  const upd=e=>{
+    const r=el.getBoundingClientRect();
+    const dx=(e.clientX-(r.left+r.width/2))/(r.width/2), dy=(e.clientY-(r.top+r.height/2))/(r.height/2);
+    let h=0;
+    if(Math.hypot(dx,dy)>0.2){ const a=(Math.atan2(dx,-dy)*180/Math.PI+360)%360; h=(Math.round(a/45)%8)+1; }
+    setHat(h);
+  };
+  el.addEventListener('pointerdown',e=>{ if(edit||pid!==null) return; e.preventDefault(); pid=e.pointerId; try{el.setPointerCapture(pid)}catch(_){} upd(e); });
+  el.addEventListener('pointermove',e=>{ if(e.pointerId===pid) upd(e); });
+  const end=e=>{ if(e.pointerId===pid){ pid=null; setHat(0); } };
+  el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
+  resetters.push(()=>{ pid=null; S.hat=0; paint(); });
+})();
+
+function releaseAll(){
+  S.btn=0; S.hat=0; S.sx=0; S.sy=0;
+  T.l2.t=0; T.l2.v=0; T.r2.t=0; T.r2.v=0;
+  resetters.forEach(f=>f());
+}
+
+/* ---------- Yerleşim ---------- */
+function isVisible(id){
+  if(cfg.layout==='race') return id==='pedL'||id==='pedR';
+  if(id==='stick') return cfg.left==='stick';
+  if(id==='dpad') return cfg.left==='dpad';
+  return id==='lsh'||id==='rsh'||id==='face';
+}
+function getPos(id){ return cfg.pos[cfg.layout][id]||(DPOS[cfg.layout]&&DPOS[cfg.layout][id])||[50,50,1]; }
+function setPos(id,a){ cfg.pos[cfg.layout][id]=a; }
+function place(g){ const p=getPos(g.dataset.id); g.style.setProperty('--x',p[0]); g.style.setProperty('--y',p[1]); g.style.setProperty('--s',p[2]); }
+function firstVisible(){ const g=[...document.querySelectorAll('.grp')].find(x=>isVisible(x.dataset.id)); return g?g.dataset.id:null; }
+function selectId(id){
+  sel=id;
+  document.querySelectorAll('.grp').forEach(g=>g.classList.toggle('sel',g.dataset.id===id));
+  if(id){ const s=Math.round(getPos(id)[2]*100); $('rgSz').value=s; $('szv').textContent=s+'%'; $('selName').textContent=NAMES[id]||id; }
+}
+function renderFace(){
+  const ps=cfg.labels==='ps';
+  const m={bA:['A','cross'],bB:['B','circle'],bX:['X','square'],bY:['Y','tri']};
+  for(const id in m) $(id).innerHTML=ps?svg(m[id][1]):'<span>'+m[id][0]+'</span>';
+}
+function syncSegs(){
+  const map={sgLayout:'layout',sgLabels:'labels',sgLeft:'left',sgVib:'vib'};
+  for(const id in map) $(id).querySelectorAll('button').forEach(b=>b.classList.toggle('act',b.dataset.v===cfg[map[id]]));
+  $('rgDz').value=cfg.dead; $('dzv').textContent=cfg.dead+'%';
+}
+function gyroActive(){ return cfg.layout==='race'||cfg.gyro; }
+function syncGyro(){
+  const on=gyroActive();
+  $('gyroBtn').classList.toggle('act',on);
+  $('steer').hidden=!on;
+  if(on===gyroRunning) return;
+  gyroRunning=on;
+  if(on){ needCal=true; tiltOff=0; }
+  else { S.tilt=0; }
+  if(BR&&BR.setGyro){ try{BR.setGyro(on)}catch(e){} } else simGyro(on);
+}
+function applyAll(){
+  releaseAll();
+  document.querySelectorAll('.grp').forEach(g=>{ const v=isVisible(g.dataset.id); g.classList.toggle('gone',!v); if(v) place(g); });
+  renderFace(); syncSegs(); syncGyro();
+  if(!sel||!isVisible(sel)) selectId(firstVisible()); else selectId(sel);
+}
+
+/* ---------- Düzenleme modu ---------- */
+document.querySelectorAll('.grp').forEach(g=>{
+  g.addEventListener('pointerdown',e=>{
+    if(!edit) return; e.preventDefault();
+    const id=g.dataset.id; selectId(id);
+    const st=$('stage').getBoundingClientRect(), p=getPos(id), sx=e.clientX, sy=e.clientY, ox=p[0], oy=p[1];
+    try{g.setPointerCapture(e.pointerId)}catch(_){}
+    const mv=ev=>{
+      if(ev.pointerId!==e.pointerId) return;
+      const x=clamp(ox+(ev.clientX-sx)/st.width*100,4,96), y=clamp(oy+(ev.clientY-sy)/st.height*100,6,94);
+      setPos(id,[+x.toFixed(2),+y.toFixed(2),getPos(id)[2]]); place(g);
+    };
+    const up=ev=>{
+      if(ev.pointerId!==e.pointerId) return;
+      g.removeEventListener('pointermove',mv); g.removeEventListener('pointerup',up); g.removeEventListener('pointercancel',up);
+      save();
+    };
+    g.addEventListener('pointermove',mv); g.addEventListener('pointerup',up); g.addEventListener('pointercancel',up);
+  });
+});
+function setEdit(on){
+  edit=on; document.body.classList.toggle('edit',on); releaseAll();
+  if(on){ if(!sel||!isVisible(sel)) selectId(firstVisible()); } else save(true);
+}
+$('editBtn').onclick=()=>setEdit(true);
+$('bDone').onclick=()=>setEdit(false);
+$('bReset').onclick=()=>{ cfg.pos[cfg.layout]={}; applyAll(); save(); toast('DÜZEN SIFIRLANDI'); };
+function seg(id,key,after){
+  $(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    cfg[key]=b.dataset.v; if(after) after(); applyAll(); save();
+  });
+}
+seg('sgLayout','layout',()=>{ sel=null; });
+seg('sgLabels','labels');
+seg('sgLeft','left',()=>{ sel=null; });
+seg('sgVib','vib',()=>{ setTimeout(haptic,0); });
+$('rgDz').oninput=e=>{ cfg.dead=+e.target.value; $('dzv').textContent=cfg.dead+'%'; save(); };
+$('rgSz').oninput=e=>{
+  if(!sel) return; const s=+e.target.value, p=getPos(sel);
+  setPos(sel,[p[0],p[1],s/100]); $('szv').textContent=s+'%';
+  const g=document.querySelector('.grp[data-id="'+sel+'"]'); if(g) place(g); save();
+};
+
+/* ---------- Jiroskop ---------- */
+window.__tilt=v=>{ S.tiltRaw=v; if(needCal){ tiltOff=v; needCal=false; } S.tilt=v-tiltOff; };
+$('steer').onclick=()=>{ tiltOff=S.tiltRaw; S.tilt=0; toast('DİREKSİYON MERKEZLENDİ'); };
+$('gyroBtn').onclick=()=>{
+  if(edit) return;
+  if(cfg.layout==='race'){ toast('YARIŞ MODUNDA JİROSKOP HER ZAMAN AÇIK'); return; }
+  cfg.gyro=!cfg.gyro; syncGyro(); save(); haptic();
+};
+let simMotion=null, simF=0;
+function simGyro(on){
+  if(on&&!simMotion){
+    simMotion=e=>{
+      const a=e.accelerationIncludingGravity; if(!a||a.x==null) return;
+      const ang=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(window.orientation||0);
+      let raw; if(ang===90) raw=a.y; else if(ang===270||ang===-90) raw=-a.y; else if(ang===180) raw=a.x; else raw=-a.x;
+      const v=clamp(raw/9.81/0.643,-1,1); simF+=0.3*(v-simF); window.__tilt(simF);
+    };
+    window.addEventListener('devicemotion',simMotion);
+  } else if(!on&&simMotion){ window.removeEventListener('devicemotion',simMotion); simMotion=null; }
+}
+
+/* ---------- HID rapor üretimi ---------- */
+function axisDz(v,d){ const a=Math.abs(v); if(a<=d) return 0; return Math.sign(v)*Math.min(1,(a-d)/(1-d)); }
+function radial(x,y,d){ const m=Math.hypot(x,y); if(m<=d) return [0,0]; const s=Math.min(1,(m-d)/(1-d))/m; return [x*s,y*s]; }
+let lastKey='', steerNow=0;
+const hex=n=>(n&255).toString(16).padStart(2,'0').toUpperCase();
+function tick(){
+  for(const k of ['l2','r2']){
+    const o=T[k]; if(o.v===o.t) continue;
+    const step=(o.t>o.v?0.5:0.7)*o.rate;
+    o.v=o.t>o.v?Math.min(o.t,o.v+step):Math.max(o.t,o.v-step);
+  }
+  $('pL').style.setProperty('--f',T.l2.v.toFixed(3)); $('pR').style.setProperty('--f',T.r2.v.toFixed(3));
+  const dz=cfg.dead/100;
+  let [x,y]=radial(S.sx,S.sy,dz);
+  let st=0;
+  if(gyroActive()){ st=axisDz(clamp(S.tilt,-1,1),dz); if(Math.abs(st)>Math.abs(x)) x=st; }
+  if(st!==steerNow||true){ steerNow=st; const m=$('steer').firstElementChild; if(m) m.style.left=(50+st*50)+'%'; }
+  const r=[S.btn&0xFFFF,S.hat&15,Math.round(x*127),Math.round(y*127),0,0,Math.round(T.l2.v*255),Math.round(T.r2.v*255)];
+  const k=r.join(',');
+  if(k===lastKey) return; lastKey=k;
+  if(BR&&BR.sendReport){ try{ BR.sendReport(r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7]); }catch(e){} }
+  if(SIM){
+    $('hex').textContent='RAPOR 01 | '+[r[0]&255,(r[0]>>8)&255,r[1],r[2],r[3],r[4],r[5],r[6],r[7]].map(hex).join(' ');
+  }
+}
+setInterval(tick,8);
+
+/* ---------- Bluetooth durumu ---------- */
+const BTLBL={idle:'GAMEPAD OLARAK GÖRÜNÜR YAP',registering:'HİZMET BAŞLATILIYOR…',waiting:'BAĞLAN / TEKRAR GÖRÜNÜR',connecting:'BAĞLANIYOR…',connected:'BAĞLANTIYI KES'};
+const BTST={idle:'GÖRÜNÜR DEĞİL',registering:'HID BAŞLATILIYOR',waiting:'GÖRÜNÜR · BAĞLANTI BEKLENİYOR',connecting:'BAĞLANIYOR',connected:'BAĞLI'};
+function renderBt(){
+  document.body.dataset.bt=bt;
+  $('btLbl').textContent=BTLBL[bt];
+  $('stTxt').textContent=BTST[bt]+(bt==='connected'&&btName?' · '+btName.toUpperCase():'');
+  $('btBtn').classList.toggle('act',bt==='connected');
+}
+let connT=null;
+window.__bt=function(s,info){
+  if(BTLBL[s]){
+    bt=s; btName=info||btName; if(s!=='connected'&&s!=='connecting') btName='';
+    renderBt(); clearTimeout(connT);
+    if(s==='connected'){ lastKey=''; toast('BAĞLANDI'); }
+    if(s==='connecting') connT=setTimeout(()=>{ if(bt==='connecting'){ bt=SIM?'waiting':'waiting'; renderBt(); toast('BAĞLANTI KURULAMADI'); } },15000);
+    return;
+  }
+  const msg={unsupported:'BU CİHAZ BLUETOOTH HID DESTEKLEMİYOR',permission:'BLUETOOTH İZNİ GEREKLİ',bt_off:'BLUETOOTH KAPALI — AÇIP TEKRAR DENEYİN',error:'BLUETOOTH HATASI'}[s];
+  if(msg) toast(msg);
+  if(s==='unsupported'||s==='error'||s==='permission'){ bt='idle'; renderBt(); }
+};
+const SIMDEV=[{name:'TEST-PC',address:'AA:BB:CC:00:11:22'},{name:'TEST-TV',address:'AA:BB:CC:00:11:33'}];
+function startDiscover(){
+  if(BR&&BR.makeDiscoverable){ BR.makeDiscoverable(); }
+  else { window.__bt('registering'); setTimeout(()=>window.__bt('waiting'),700); }
+}
+function connectTo(a,n){
+  closeModal();
+  if(BR&&BR.connect){ BR.connect(a); }
+  else { window.__bt('connecting',n); setTimeout(()=>window.__bt('connected',n),800); }
+}
+function disconnect(){
+  if(BR&&BR.disconnect){ BR.disconnect(); } else window.__bt('waiting');
+}
+function closeModal(){ $('modal').classList.remove('show'); }
+function openPicker(){
+  let devs=[]; try{ devs=BR&&BR.getBonded?JSON.parse(BR.getBonded()):SIMDEV; }catch(e){ devs=[]; }
+  const sh=$('sheet'); sh.innerHTML='';
+  const add=(html,fn)=>{ const b=document.createElement('button'); b.innerHTML=html; b.onclick=fn; sh.appendChild(b); };
+  add('TEKRAR GÖRÜNÜR YAP <small>5 DK</small>',()=>{ closeModal(); startDiscover(); });
+  if(!devs.length){ const n=document.createElement('div'); n.className='note'; n.textContent='EŞLEŞMİŞ CİHAZ YOK. DİĞER CİHAZIN BLUETOOTH LİSTESİNDE "AETHERPAD" ADINI ARAYIP EŞLEŞTİRİN.'; sh.appendChild(n); }
+  devs.forEach(d=>add('<span class="ic" style="vertical-align:middle;margin-right:1vh">'+svg('bt')+'</span>'+String(d.name).replace(/</g,'&lt;')+'<small>'+d.address+'</small>',()=>connectTo(d.address,d.name)));
+  add('KAPAT',closeModal);
+  $('modal').classList.add('show');
+}
+$('modal').addEventListener('pointerdown',e=>{ if(e.target===$('modal')) closeModal(); });
+$('btBtn').onclick=()=>{
+  if(edit) return;
+  if(bt==='idle') startDiscover(); else if(bt==='waiting') openPicker(); else if(bt==='connected') disconnect();
+};
+
+/* ---------- Başlat ---------- */
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('touchmove',e=>{ if(!e.target.closest('#edit,.sheet')) e.preventDefault(); },{passive:false});
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) releaseAll(); });
+window.addEventListener('blur',releaseAll);
+window.addEventListener('resize',sizeEkg);
+window.addEventListener('orientationchange',()=>{ releaseAll(); setTimeout(sizeEkg,200); });
+$('sim').hidden=!SIM; $('hex').hidden=!SIM;
+applyAll(); renderBt(); sizeEkg();
+requestAnimationFrame(ekgFrame);
+})();
+</script>
+</body>
+</html>
